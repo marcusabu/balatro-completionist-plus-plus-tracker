@@ -2,7 +2,7 @@
   --card-width: 12rem;
   --card-gap: 1rem;
   --card-pad: 1rem;
-  --cols: 6;
+  --cols: 5;
   position: relative;
   z-index: 20;
   width: fit-content;
@@ -29,24 +29,19 @@
 
 #card-grid {
   z-index: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--card-width));
   width: calc(
     var(--cols) * var(--card-width) +
     (var(--cols) - 1) * var(--card-gap) +
     2 * var(--card-pad)
   );
   box-sizing: border-box;
-  flex-direction: row;
-  flex-wrap: wrap;
   align-items: start;
   padding: var(--card-pad);
   margin: 0;
   gap: var(--card-gap);
   transition: 200ms;
-}
-
-@media screen and (max-width: 106rem) {
-  #card-grid-wrapper { --cols: 5; }
 }
 
 @media screen and (max-width: 93rem) {

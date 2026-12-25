@@ -1,7 +1,5 @@
 const staticDir = "./static/";
 let jokersData = [];
-let currentSort = "name";
-const rarityFilter = new Set([1, 2, 3, 4]);
 const stickerFilter = new Set(["yes", "no"]);
 let searchQuery = "";
 let pendingProfileJokers = null;
@@ -15,8 +13,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initProfileDiscard();
   initProfileImport();
   initSearchControl();
-  initSortControls();
-  initRarityFilters();
   initStickerFilters();
   loadJokers();
 });
@@ -28,17 +24,9 @@ function loadFilterState() {
       return;
     }
     const parsed = JSON.parse(raw);
-    if (parsed.sort) {
-      currentSort = parsed.sort;
-    }
-    if (Array.isArray(parsed.rarity)) {
-      rarityFilter.clear();
-      parsed.rarity.forEach((value) => {
-        const parsedValue = Number.parseInt(value, 10);
-        if (!Number.isNaN(parsedValue)) {
-          rarityFilter.add(parsedValue);
-        }
-      });
+    if (parsed.sticker === "yes" || parsed.sticker === "no") {
+      stickerFilter.clear();
+      stickerFilter.add(parsed.sticker);
     }
     if (Array.isArray(parsed.sticker)) {
       stickerFilter.clear();
@@ -56,8 +44,6 @@ function loadFilterState() {
 function saveFilterState() {
   try {
     const payload = {
-      sort: currentSort,
-      rarity: Array.from(rarityFilter),
       sticker: Array.from(stickerFilter),
     };
     localStorage.setItem(filterStorageKey, JSON.stringify(payload));
@@ -80,10 +66,7 @@ function loadJokers() {
       return response.json();
     })
     .then((jokers) => {
-      jokersData = jokers.map((joker, index) => ({
-        ...joker,
-        _index: index,
-      }));
+      jokersData = jokers;
       if (pendingProfileData) {
         const jokers = prepareJokerData(pendingProfileData, jokersData);
         applyProfileJokers(jokers);
@@ -95,7 +78,7 @@ function loadJokers() {
         pendingProfileJokers = null;
         return;
       }
-      applySort();
+      applyFilters();
       updateProgress();
     })
     .catch((error) => {
@@ -218,40 +201,18 @@ function toggleJokerChecked(card, jokerId) {
 
   const stickerKey = nextState ? "yes" : "no";
   if (!stickerFilter.has(stickerKey)) {
-    applySort();
+    applyFilters();
   } else {
     updateProgress();
   }
 }
 
-function initSortControls() {
-  const sortInputs = document.querySelectorAll('#filters-group input[name="sort"]');
-  if (!sortInputs.length) {
-    return;
-  }
-
-  sortInputs.forEach((input) => {
-    input.checked = input.value === currentSort;
-    input.addEventListener("change", () => {
-      if (!input.checked) {
-        return;
-      }
-      currentSort = input.value;
-      saveFilterState();
-      applySort();
-    });
-  });
-}
-
-function applySort() {
+function applyFilters() {
   if (!jokersData.length) {
     return;
   }
 
   const filtered = jokersData.filter((joker) => {
-    if (!rarityFilter.has(joker.rarity)) {
-      return false;
-    }
     if (searchQuery) {
       const name = joker.name ? joker.name.toLowerCase() : "";
       if (!name.includes(searchQuery)) {
@@ -261,24 +222,7 @@ function applySort() {
     const stickerState = getJokerChecked(joker.id) ? "yes" : "no";
     return stickerFilter.has(stickerState);
   });
-  const sorted = [...filtered];
-  if (currentSort === "name") {
-    sorted.sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-    );
-  } else if (currentSort === "rarity") {
-    sorted.sort((a, b) => {
-      const rarityDelta = (a.rarity || 0) - (b.rarity || 0);
-      if (rarityDelta !== 0) {
-        return rarityDelta;
-      }
-      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-    });
-  } else {
-    sorted.sort((a, b) => a._index - b._index);
-  }
-
-  renderJokerGrid(sorted);
+  renderJokerGrid(filtered);
   initTilt();
   updateProgress();
 }
@@ -291,35 +235,7 @@ function initSearchControl() {
 
   input.addEventListener("input", () => {
     searchQuery = input.value.trim().toLowerCase();
-    applySort();
-  });
-}
-
-function initRarityFilters() {
-  const rarityInputs = document.querySelectorAll('#filters-group input[name="rarity"]');
-  if (!rarityInputs.length) {
-    return;
-  }
-
-  rarityInputs.forEach((input) => {
-    const value = Number.parseInt(input.value, 10);
-    if (!Number.isNaN(value)) {
-      input.checked = rarityFilter.has(value);
-    }
-    input.addEventListener("change", () => {
-      const value = Number.parseInt(input.value, 10);
-      if (Number.isNaN(value)) {
-        return;
-      }
-
-      if (input.checked) {
-        rarityFilter.add(value);
-      } else {
-        rarityFilter.delete(value);
-      }
-      saveFilterState();
-      applySort();
-    });
+    applyFilters();
   });
 }
 
@@ -346,7 +262,7 @@ function initStickerFilters() {
         stickerFilter.delete(value);
       }
       saveFilterState();
-      applySort();
+      applyFilters();
     });
   });
 }
@@ -562,7 +478,7 @@ function applyProfileJokers(jokers) {
     setJokerChecked(joker.id, checked);
   });
 
-  applySort();
+  applyFilters();
   updateProgress();
 }
 
